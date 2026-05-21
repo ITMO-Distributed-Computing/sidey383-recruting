@@ -1,0 +1,72 @@
+@startuml UC: Отправка резюме (отклик на вакансию)
+
+actor "Соискатель" as JobSeeker
+participant ":ApplicationController" as Controller
+participant ":ApplicationService" as Service
+participant ":VacancyRepository" as VacancyRepo
+participant ":ApplicationRepository" as AppRepo
+participant ":ResumeRepository" as ResumeRepo
+database "БД" as DB
+
+JobSeeker -> Controller : GET /vacancies
+activate Controller
+Controller --> JobSeeker : 200 OK
+deactivate Controller
+
+JobSeeker -> Controller : GET /vacancies/{id}
+activate Controller
+Controller --> JobSeeker : 200 OK
+deactivate Controller
+
+JobSeeker -> Controller : POST /vacancies/{id}/apply
+activate Controller
+
+Controller -> Service : apply(vacancyId, resumeId, jobSeekerId)
+activate Service
+
+Service -> VacancyRepo : findById(vacancyId)
+activate VacancyRepo
+VacancyRepo -> DB : SELECT vacancy
+DB --> VacancyRepo : Vacancy
+VacancyRepo --> Service : Vacancy
+deactivate VacancyRepo
+
+alt Вакансия закрыта
+  Service --> Controller : BusinessException
+  Controller --> JobSeeker : 409 Conflict\n"Вакансия закрыта"
+else Вакансия открыта
+  Service -> AppRepo : findByJobSeekerIdAndVacancyId(jobSeekerId, vacancyId)
+  activate AppRepo
+  AppRepo -> DB : SELECT application WHERE js_id=? AND vacancy_id=?
+  DB --> AppRepo : result
+  AppRepo --> Service : Optional<Application>
+  deactivate AppRepo
+
+  alt Уже откликался
+    Service --> Controller : ConflictException
+    Controller --> JobSeeker : 409 Conflict\n"Вы уже откликались на эту вакансию"
+  else Ещё не откликался
+    Service -> ResumeRepo : findById(resumeId)
+    activate ResumeRepo
+    ResumeRepo -> DB : SELECT resume
+    DB --> ResumeRepo : Resume
+    ResumeRepo --> Service : Resume
+    deactivate ResumeRepo
+
+    Service -> AppRepo : save(application)
+    activate AppRepo
+    AppRepo -> DB : INSERT INTO applications
+    DB --> AppRepo : Application
+    AppRepo --> Service : Application
+    deactivate AppRepo
+
+    Service --> Controller : ApplicationDto
+    deactivate Service
+
+    Controller --> JobSeeker : 201 Created
+  end
+end
+
+deactivate Controller
+
+@enduml

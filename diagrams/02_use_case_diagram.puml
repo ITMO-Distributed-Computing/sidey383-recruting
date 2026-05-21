@@ -1,0 +1,30 @@
+@startuml Use Case Diagram
+
+left to right direction
+skinparam actorStyle awesome
+
+actor "Работодатель" as Employer
+actor "Соискатель" as JobSeeker
+
+rectangle "Рекрутинговый сервис" {
+  usecase "Размещение вакансии" as UC1
+  usecase "Просмотр откликов на вакансию" as UC2
+  usecase "Отправка предложения соискателю" as UC3
+
+  usecase "Отправка резюме (отклик на вакансию)" as UC4
+  usecase "Просмотр полученных предложений" as UC5
+  usecase "Ответ на предложение" as UC6
+}
+
+Employer --> UC1
+Employer --> UC2
+Employer --> UC3
+
+JobSeeker --> UC4
+JobSeeker --> UC5
+JobSeeker --> UC6
+
+UC2 ..> UC3
+UC5 ..> UC6
+
+@enduml

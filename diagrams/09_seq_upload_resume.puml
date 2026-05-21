@@ -1,0 +1,38 @@
+@startuml UC: Загрузка резюме
+
+actor "Соискатель" as JobSeeker
+participant ":ResumeController" as Controller
+participant ":ResumeService" as Service
+participant ":S3FileStorageService" as S3Service
+database "S3 Storage" as S3
+participant ":ResumeRepository" as Repo
+database "БД" as DB
+
+JobSeeker -> Controller : POST /resumes\nContent-Type: multipart
+activate Controller
+
+Controller -> Service : upload(file, jobSeekerId)
+activate Service
+
+Service -> S3Service : upload(file)
+activate S3Service
+S3Service -> S3 : PUT object
+S3 --> S3Service : object key
+S3Service --> Service : fileId (S3 object key)
+deactivate S3Service
+
+Service -> Repo : save(resume)
+activate Repo
+Repo -> DB : INSERT INTO resumes\n(title, file_id, original_file_name, job_seeker_id)
+DB --> Repo : Resume
+Repo --> Service : Resume
+deactivate Repo
+
+Service --> Controller : ResumeDto
+deactivate Service
+
+Controller --> JobSeeker : 201 Created
+
+deactivate Controller
+
+@enduml

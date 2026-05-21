@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/recruiting
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+
+aws:
+  s3:
+    bucket-name: recruiting-resumes
+    region: us-east-1
+    endpoint-url: ""
+    access-key: ""
+    secret-key: ""
+
+kind: Application

@@ -1,0 +1,209 @@
+@startuml Design Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Controller" {
+  class VacancyController {
+    + getAll(): List<VacancyDto>
+    + getById(id: Long): VacancyDto
+    + create(dto: VacancyDto): VacancyDto
+    + close(id: Long): void
+  }
+
+  class ApplicationController {
+    + apply(vacancyId: Long, resumeId: Long): ApplicationDto
+    + getByVacancy(vacancyId: Long): List<ApplicationDto>
+  }
+
+  class OfferController {
+    + sendOffer(applicationId: Long, dto: OfferDto): OfferDto
+    + getMyOffers(): List<OfferDto>
+    + respond(offerId: Long, dto: OfferResponseDto): OfferResponseDto
+  }
+
+  class ResumeController {
+    + getMyResumes(): List<ResumeDto>
+    + upload(file: MultipartFile): ResumeDto
+  }
+}
+
+package "Service" {
+  class VacancyService {
+    + getAll(): List<VacancyDto>
+    + getById(id: Long): VacancyDto
+    + create(dto: VacancyDto, employerId: Long): VacancyDto
+    + close(id: Long, employerId: Long): void
+  }
+
+  class ApplicationService {
+    + apply(vacancyId: Long, resumeId: Long, jobSeekerId: Long): ApplicationDto
+    + getByVacancy(vacancyId: Long, employerId: Long): List<ApplicationDto>
+  }
+
+  class OfferService {
+    + sendOffer(applicationId: Long, dto: OfferDto, employerId: Long): OfferDto
+    + getOffersForJobSeeker(jobSeekerId: Long): List<OfferDto>
+    + respond(offerId: Long, dto: OfferResponseDto, jobSeekerId: Long): OfferResponseDto
+  }
+
+  class ResumeService {
+    + getByJobSeeker(jobSeekerId: Long): List<ResumeDto>
+    + upload(file: MultipartFile, jobSeekerId: Long): ResumeDto
+  }
+
+}
+
+package "Infrastructure" {
+  class S3FileStorageService {
+    + upload(file: MultipartFile): String
+    + getDownloadUrl(fileId: String): String
+    + delete(fileId: String): void
+  }
+}
+
+package "Repository" {
+  interface VacancyRepository {
+    + findByEmployerId(employerId: Long): List<Vacancy>
+    + findByStatus(status: VacancyStatus): List<Vacancy>
+  }
+
+  interface ApplicationRepository {
+    + findByVacancyId(vacancyId: Long): List<Application>
+    + findByJobSeekerIdAndVacancyId(jsId: Long, vId: Long): Optional<Application>
+  }
+
+  interface OfferRepository {
+    + findByApplicationId(applicationId: Long): Optional<Offer>
+    + findInvitesByJobSeekerId(jobSeekerId: Long): List<Offer>
+  }
+
+  interface ResumeRepository {
+    + findByJobSeekerId(jobSeekerId: Long): List<Resume>
+  }
+
+  interface OfferResponseRepository {
+    + findByOfferId(offerId: Long): Optional<OfferResponse>
+  }
+
+  interface UserRepository {
+    + findByEmail(email: String): Optional<User>
+  }
+}
+
+package "Entity" {
+  class User {
+    - id: Long
+    - email: String
+    - password: String
+    - registeredAt: LocalDateTime
+  }
+
+  class Employer {
+    - companyName: String
+    - companyDescription: String
+    - contactPhone: String
+  }
+
+  class JobSeeker {
+    - firstName: String
+    - lastName: String
+    - phone: String
+  }
+
+  class Vacancy {
+    - id: Long
+    - title: String
+    - description: String
+    - requirements: String
+    - salaryFrom: Integer
+    - salaryTo: Integer
+    - status: VacancyStatus
+    - createdAt: LocalDateTime
+  }
+
+  class Resume {
+    - id: Long
+    - title: String
+    - fileId: String
+    - originalFileName: String
+    - createdAt: LocalDateTime
+  }
+
+  class Application {
+    - id: Long
+    - createdAt: LocalDateTime
+    - status: ApplicationStatus
+  }
+
+  class Offer {
+    - id: Long
+    - message: String
+    - type: OfferType
+    - isRead: Boolean
+    - createdAt: LocalDateTime
+  }
+
+  class OfferResponse {
+    - id: Long
+    - message: String
+    - type: ResponseType
+    - createdAt: LocalDateTime
+  }
+
+  enum VacancyStatus {
+    OPEN
+    CLOSED
+  }
+  enum ApplicationStatus {
+    PENDING
+    RESPONDED
+  }
+  enum OfferType {
+      INVITE
+      REJECT
+  }
+  enum ResponseType {
+    ACCEPT
+    DECLINE
+  }
+
+  User <|-- Employer
+  User <|-- JobSeeker
+  Employer "1" *-- "0..*" Vacancy
+  JobSeeker "1" *-- "0..*" Resume
+  Application o-- Vacancy
+  Application o-- Resume
+  Application o-- JobSeeker
+  Application "1" -- "0..1" Offer
+  Offer "1" -- "0..1" OfferResponse
+}
+
+VacancyController ..> VacancyService
+ApplicationController ..> ApplicationService
+OfferController ..> OfferService
+ResumeController ..> ResumeService
+
+VacancyService ..> VacancyRepository
+VacancyService ..> Vacancy
+ApplicationService ..> ApplicationRepository
+ApplicationService ..> VacancyRepository
+ApplicationService ..> ResumeRepository
+ApplicationService ..> Application
+OfferService ..> OfferRepository
+OfferService ..> OfferResponseRepository
+OfferService ..> ApplicationRepository
+OfferService ..> Offer
+OfferService ..> OfferResponse
+ResumeService ..> ResumeRepository
+ResumeService ..> Resume
+ResumeService ..> S3FileStorageService
+
+VacancyRepository ..> Vacancy
+ApplicationRepository ..> Application
+OfferRepository ..> Offer
+OfferResponseRepository ..> OfferResponse
+ResumeRepository ..> Resume
+UserRepository ..> User
+
+@enduml

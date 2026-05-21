@@ -1,0 +1,101 @@
+@startuml Domain Model (Analysis)
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+class User {
+  - id: Long
+  - email: String
+  - password: String
+  - registeredAt: LocalDateTime
+}
+
+class Employer {
+  - companyName: String
+  - companyDescription: String
+  - contactPhone: String
+}
+
+class JobSeeker {
+  - firstName: String
+  - lastName: String
+  - phone: String
+}
+
+class Vacancy {
+  - id: Long
+  - title: String
+  - description: String
+  - requirements: String
+  - salaryFrom: Integer
+  - salaryTo: Integer
+  - status: VacancyStatus
+  - createdAt: LocalDateTime
+}
+
+enum VacancyStatus {
+  OPEN
+  CLOSED
+}
+
+class Resume {
+  - id: Long
+  - title: String
+  - fileId: String
+  - originalFileName: String
+  - createdAt: LocalDateTime
+}
+
+class Application {
+  - id: Long
+  - createdAt: LocalDateTime
+  - status: ApplicationStatus
+}
+
+enum ApplicationStatus {
+  PENDING
+  RESPONDED
+}
+
+class Offer {
+  - id: Long
+  - message: String
+  - type: OfferType
+  - isRead: Boolean
+  - createdAt: LocalDateTime
+}
+
+enum OfferType {
+  INVITE
+  REJECT
+}
+
+class OfferResponse {
+  - id: Long
+  - message: String
+  - type: ResponseType
+  - createdAt: LocalDateTime
+}
+
+enum ResponseType {
+  ACCEPT
+  DECLINE
+}
+
+User <|-- Employer
+User <|-- JobSeeker
+
+Employer "1" *-- "0..*" Vacancy
+JobSeeker "1" *-- "0..*" Resume
+JobSeeker "1" -- "0..*" Application
+Vacancy "1" -- "0..*" Application
+Resume "1" -- "0..*" Application
+Application "1" -- "0..1" Offer
+Offer "1" -- "0..1" OfferResponse
+
+Vacancy -- VacancyStatus
+Application -- ApplicationStatus
+Offer -- OfferType
+OfferResponse -- ResponseType
+
+@enduml

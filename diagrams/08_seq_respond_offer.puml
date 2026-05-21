@@ -1,0 +1,49 @@
+@startuml UC: Ответ на предложение
+
+actor "Соискатель" as JobSeeker
+participant ":OfferController" as Controller
+participant ":OfferService" as Service
+participant ":OfferRepository" as OfferRepo
+participant ":OfferResponseRepo" as ResponseRepo
+database "БД" as DB
+
+JobSeeker -> Controller : GET /offers/{offerId}
+activate Controller
+Controller --> JobSeeker : 200 OK
+deactivate Controller
+
+JobSeeker -> Controller : POST /offers/{offerId}/response
+activate Controller
+
+Controller -> Service : respond(offerId, dto, jobSeekerId)
+activate Service
+
+Service -> OfferRepo : findById(offerId)
+activate OfferRepo
+OfferRepo -> DB : SELECT offer
+DB --> OfferRepo : Offer
+OfferRepo --> Service : Offer
+deactivate OfferRepo
+
+Service -> Service : markAsRead(offer)
+Service -> OfferRepo : save(offer)
+activate OfferRepo
+OfferRepo -> DB : UPDATE offers SET is_read = true
+OfferRepo --> Service : ok
+deactivate OfferRepo
+
+Service -> ResponseRepo : save(offerResponse)
+activate ResponseRepo
+ResponseRepo -> DB : INSERT INTO offer_responses
+DB --> ResponseRepo : OfferResponse
+ResponseRepo --> Service : OfferResponse
+deactivate ResponseRepo
+
+Service --> Controller : OfferResponseDto
+deactivate Service
+
+Controller --> JobSeeker : 201 Created
+
+deactivate Controller
+
+@enduml

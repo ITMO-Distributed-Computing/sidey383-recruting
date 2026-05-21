@@ -1,0 +1,65 @@
+@startuml UC: Отправка предложения соискателю
+
+actor "Работодатель" as Employer
+participant ":OfferController" as Controller
+participant ":OfferService" as Service
+participant ":ApplicationRepository" as AppRepo
+participant ":OfferRepository" as OfferRepo
+database "БД" as DB
+
+Employer -> Controller : GET /vacancies/{id}/applications
+activate Controller
+Controller --> Employer : 200 OK
+deactivate Controller
+
+Employer -> Controller : GET /applications/{applicationId}/resume
+activate Controller
+Controller --> Employer : 200 OK
+deactivate Controller
+
+Employer -> Controller : POST /applications/{applicationId}/offer
+activate Controller
+
+Controller -> Service : sendOffer(applicationId, dto, employerId)
+activate Service
+
+Service -> AppRepo : findById(applicationId)
+activate AppRepo
+AppRepo -> DB : SELECT application
+DB --> AppRepo : Application
+AppRepo --> Service : Application
+deactivate AppRepo
+
+Service -> OfferRepo : findByApplicationId(applicationId)
+activate OfferRepo
+OfferRepo -> DB : SELECT offer WHERE application_id = ?
+DB --> OfferRepo : result
+OfferRepo --> Service : Optional<Offer>
+deactivate OfferRepo
+
+alt Предложение уже существует
+  Service --> Controller : ConflictException
+  Controller --> Employer : 409 Conflict\n"Резюме уже имеет ответ"
+else Предложение ещё не отправлено
+  Service -> OfferRepo : save(offer)
+  activate OfferRepo
+  OfferRepo -> DB : INSERT INTO offers
+  DB --> OfferRepo : Offer
+  OfferRepo --> Service : Offer
+  deactivate OfferRepo
+
+  Service -> AppRepo : updateStatus(applicationId, RESPONDED)
+  activate AppRepo
+  AppRepo -> DB : UPDATE applications SET status = RESPONDED
+  AppRepo --> Service : ok
+  deactivate AppRepo
+
+  Service --> Controller : OfferDto
+  deactivate Service
+
+  Controller --> Employer : 201 Created
+end
+
+deactivate Controller
+
+@enduml

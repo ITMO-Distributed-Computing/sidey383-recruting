@@ -1,0 +1,35 @@
+server:
+  port: 8082
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: posting-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/recruiting
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+aws:
+  s3:
+    bucket-name: recruiting-resumes
+    region: us-east-1
+    endpoint-url: "http://localhost:9000"
+    access-key: "minioadmin"
+    secret-key: "minioadmin"

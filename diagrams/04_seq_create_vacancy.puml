@@ -1,0 +1,36 @@
+@startuml UC: Размещение вакансии
+
+actor "Работодатель" as Employer
+participant ":VacancyController" as Controller
+participant ":VacancyService" as Service
+participant ":VacancyRepository" as Repo
+database "БД" as DB
+
+Employer -> Controller : POST /vacancies
+activate Controller
+
+Controller -> Service : create(dto, employerId)
+activate Service
+
+Service -> Service : validateRequiredFields(dto)
+
+alt Обязательные поля не заполнены
+  Service --> Controller : ValidationException
+  Controller --> Employer : 400 Bad Request\n"Описание вакансии заполнено некорректно"
+else Поля корректны
+  Service -> Repo : save(vacancy)
+  activate Repo
+  Repo -> DB : INSERT INTO vacancies
+  DB --> Repo : vacancy (с id)
+  Repo --> Service : Vacancy
+  deactivate Repo
+
+  Service --> Controller : VacancyDto
+  deactivate Service
+
+  Controller --> Employer : 201 Created
+end
+
+deactivate Controller
+
+@enduml

@@ -1,0 +1,33 @@
+@startuml UC: Просмотр полученных предложений
+
+actor "Соискатель" as JobSeeker
+participant ":OfferController" as Controller
+participant ":OfferService" as Service
+participant ":OfferRepository" as Repo
+database "БД" as DB
+
+JobSeeker -> Controller : GET /offers?type=INVITE
+activate Controller
+
+Controller -> Service : getOffersForJobSeeker(jobSeekerId)
+activate Service
+
+Service -> Repo : findInvitesByJobSeekerId(jobSeekerId)
+activate Repo
+Repo -> DB : SELECT offers JOIN applications\nWHERE job_seeker_id = ? AND type = INVITE
+DB --> Repo : List<Offer>
+Repo --> Service : List<Offer>
+deactivate Repo
+
+alt Нет предложений
+  Service --> Controller : пустой список
+  Controller --> JobSeeker : 200 OK "Нет предложений"
+else Есть предложения
+  Service --> Controller : List<OfferDto>
+  deactivate Service
+  Controller --> JobSeeker : 200 OK
+end
+
+deactivate Controller
+
+@enduml
