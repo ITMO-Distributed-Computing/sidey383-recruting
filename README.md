@@ -1,145 +1,62 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/v9cQFoXZ)
+# Рекрутинговый веб-сервис
 
-Recruiting platform. Job seekers can upload resumes, receive offers and respond to them. Employers can post vacancies, view applications, and send offers (invite or reject).
+Веб-сервис для размещения вакансий, загрузки резюме, отправки откликов и обмена предложениями между работодателями и соискателями.
 
-## Services
+## Целевая распределённая архитектура
 
-- `eureka-server` — service discovery, port 8761
-- `api-gateway` — API Gateway, port 8080
-- `user-service` — employers and job seekers, port 8081
-- `posting-service` — vacancies and resumes, port 8082
-- `application-service` — applications, offers, responses, port 8083
+Первый этап: выбор средств реализации распределённой системы и проектирование целевой архитектуры в виде UML-диаграмм классов, развёртывания и дополнительных схем.
 
-## Swagger UI
+### Выбранные средства
 
-- http://localhost:8081/swagger-ui.html — user-service
-- http://localhost:8082/swagger-ui.html — posting-service
-- http://localhost:8083/swagger-ui.html — application-service
+| Назначение | Решение | Обоснование |
+|---|---|---|
+| СУБД | PostgreSQL | Реляционная модель предметной области, ограничения целостности и локальные транзакции. Каждый сервис владеет отдельной логической БД и ролью доступа. |
+| Брокер сообщений | Apache Kafka в режиме KRaft | Асинхронная передача событий между сервисами, сохранение журнала и возможность повторной обработки. События вакансии объединяются ключом `vacancyId`. |
+| Платформа автоматизации развёртывания | Kubernetes | Декларативное описание сервисов, управление репликами, обнаружение экземпляров и восстановление после отказов. |
+| Балансировщик нагрузки | Traefik Proxy | Внешняя точка маршрутизации HTTP-запросов, завершение TLS и распределение запросов между репликами сервисов. |
 
-## REST API
+Дополнительные компоненты целевой архитектуры:
 
-### user-service
+| Компонент | Назначение |
+|---|---|
+| CloudNativePG | Управление репликацией PostgreSQL, переключением primary и стабильным адресом записи `recruiting-rw`. |
+| Kubernetes Service / DNS | Стабильные внутренние адреса сервисов и обнаружение их экземпляров. |
+| S3-совместимое хранилище | Хранение файлов резюме; метаданные и ключи объектов остаются в PostgreSQL. |
+| `agilezebra/jwt-middleware` в Traefik | Локальная проверка JWT и передача проверенной идентичности бизнес-сервисам. |
 
-- `GET /employers` — list employers
-- `GET /employers/{id}` — get employer
-- `POST /employers` — register employer
-- `DELETE /employers/{id}` — delete employer
-- `GET /job-seekers` — list job seekers
-- `GET /job-seekers/{id}` — get job seeker
-- `POST /job-seekers` — register job seeker
-- `DELETE /job-seekers/{id}` — delete job seeker
+### Границы сервисов
 
-### posting-service
+| Сервис | Ответственность | Логическая БД |
+|---|---|---|
+| `user-service` | Пользователи, работодатели, соискатели, вход и выпуск JWT | `users` |
+| `posting-service` | Вакансии, метаданные резюме, доступ к файлам S3 и публикация событий вакансий | `postings` |
+| `application-service` | Отклики, предложения, ответы и обработка событий вакансий | `applications` |
 
-- `GET /vacancies` — list all vacancies
-- `GET /vacancies/{id}` — get vacancy
-- `POST /vacancies` — create vacancy
-- `PATCH /vacancies/{id}` — update vacancy fields (e.g. `{"status":"CLOSED"}`)
-- `DELETE /vacancies/{id}` — delete vacancy
-- `GET /resumes/{id}` — get resume
-- `GET /resumes/by-job-seeker/{jobSeekerId}` — list resumes for job seeker
-- `POST /resumes` — upload resume (`multipart/form-data`: `file`, `jobSeekerId`)
-- `DELETE /resumes/{id}` — delete resume
+Запросы клиента проходят через Traefik к соответствующему сервису. Сервисы работают со своими БД через адрес текущего primary PostgreSQL. Для уведомления об изменении вакансий используется Kafka.
 
-### application-service
+### Диаграммы
 
-- `POST /applications` — apply for vacancy
-- `GET /applications/{id}` — get application
-- `GET /applications/by-vacancy/{vacancyId}` — list applications by vacancy
-- `DELETE /applications/{id}` — withdraw application
-- `POST /applications/{id}/offers` — send offer for application
-- `GET /offers/{id}` — get offer
-- `GET /offers/by-job-seeker/{jobSeekerId}` — list invitations for job seeker
-- `POST /offers/{id}/respond` — respond to offer
+| Диаграмма | Готовая схема | Исходник PlantUML | Содержание |
+|---|---|---|---|
+| Компоненты | [SVG](diagrams/Target%20Components.svg) | [PlantUML](diagrams/10_target_components.puml) | Сервисы, владельцы БД, синхронные запросы и события Kafka. |
+| UML-классы | [SVG](diagrams/Target%20Service%20Classes.svg) | [PlantUML](diagrams/11_target_class_diagram.puml) | Классы по сервисам, связи через идентификаторы, outbox и дедупликация событий. |
+| UML-развёртывание | [SVG](diagrams/Target%20Kubernetes%20Deployment.svg) | [PlantUML](diagrams/12_target_deployment.puml) | Целевая топология Kubernetes, реплики приложений, PostgreSQL, Kafka и постоянные тома. |
+| Аутентификация | [SVG](diagrams/Target%20Authentication.svg) | [PlantUML](diagrams/13_target_authentication.puml) | Выпуск JWT, проверка в Traefik и передача идентичности бизнес-сервису. |
 
-## Running
+Диаграммы `01`–`09` в [каталоге diagrams](diagrams/) описывают бизнес-модель и пользовательские сценарии. [Инструкция экспорта схем](diagrams/README.md).
 
-Start infrastructure:
+### Основные архитектурные решения
 
-```bash
-docker-compose up -d
-```
+- **Владение данными.** У каждого сервиса своя логическая БД. Межсервисные ссылки хранятся как идентификаторы; общих таблиц, внешних ключей и JPA-ассоциаций между сервисами нет.
+- **Согласованность через события.** Закрытие вакансии и запись события в outbox проектируются как одна локальная транзакция. Publisher передаёт `VacancyClosedEvent` в Kafka, а `application-service` отменяет ожидающие отклики. Доставка допускает повторы; consumer использует `eventId` для дедупликации в одной транзакции с изменением данных.
+- **Репликация PostgreSQL.** Один физический кластер содержит три логические БД. Чтение и запись направлены на primary; две standby-реплики предназначены для резервирования. Общий кластер остаётся общим доменом отказа для сервисов.
+- **Репликация Kafka.** Целевая схема предусматривает три broker/controller-узла, фактор репликации 3 и `min.insync.replicas=2`. Совмещение broker и controller принято для учебного стенда.
+- **Доступность приложений.** Предусмотрены минимум две реплики каждого бизнес-сервиса и Traefik, размещённые на разных worker-узлах. Репликация требует независимых узлов и доступного внешнего входа; один физический хост не обеспечивает защиту от собственного отказа.
+- **Аутентификация и права.** `user-service` выпускает JWT, плагин внутри Traefik проверяет его и передаёт `sub` и `role` в доверенных заголовках. Проверку прав на конкретную вакансию, резюме или отклик выполняет бизнес-сервис.
 
-Run services (each in a separate terminal):
+### Допущения и открытые решения
 
-```bash
-./gradlew :eureka-server:bootRun
-./gradlew :api-gateway:bootRun
-./gradlew :user-service:bootRun
-./gradlew :posting-service:bootRun
-./gradlew :application-service:bootRun
-```
-
-For MinIO (resume uploads), set in `posting-service` application.yml:
-
-```yaml
-aws:
-  s3:
-    endpoint-url: http://localhost:9000
-    access-key: minioadmin
-    secret-key: minioadmin
-```
-
-Run tests:
-
-```bash
-./gradlew :user-service:test :posting-service:test :application-service:test
-```
-
-## Demo (curl)
-
-```bash
-# Register
-curl -X POST http://localhost:8080/employers \
-  -H "Content-Type: application/json" \
-  -d '{"email":"employer@test.com","password":"secret","companyName":"TechCorp"}'
-
-curl -X POST http://localhost:8080/job-seekers \
-  -H "Content-Type: application/json" \
-  -d '{"email":"seeker@test.com","password":"secret","firstName":"Ivan","lastName":"Ivanov"}'
-
-# Login
-EMPLOYER_TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"employer@test.com","password":"secret"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-
-SEEKER_TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"seeker@test.com","password":"secret"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-
-# Create vacancy
-curl -X POST http://localhost:8080/vacancies \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $EMPLOYER_TOKEN" \
-  -d '{"title":"Java Developer","salaryFrom":150000,"salaryTo":200000,"employerId":1}'
-
-# Upload resume
-curl -X POST http://localhost:8080/resumes \
-  -H "Authorization: Bearer $SEEKER_TOKEN" \
-  -F "file=@cv.pdf" \
-  -F "jobSeekerId=2"
-
-# Apply
-curl -X POST http://localhost:8080/applications \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $SEEKER_TOKEN" \
-  -d '{"vacancyId":1,"resumeId":1,"jobSeekerId":2}'
-
-# Send offer
-curl -X POST http://localhost:8080/applications/1/offers \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $EMPLOYER_TOKEN" \
-  -d '{"type":"INVITE","message":"We want you on our team!"}'
-
-# Respond to offer
-curl -X POST http://localhost:8080/offers/1/respond \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $SEEKER_TOKEN" \
-  -d '{"type":"ACCEPT","message":"Looking forward to it!"}'
-
-# Close vacancy → pending applications become CANCELLED (via Kafka)
-curl -X PATCH http://localhost:8080/vacancies/1 \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $EMPLOYER_TOKEN" \
-  -d '{"status":"CLOSED"}'
-```
+- Площадка Kubernetes, внешний LB/VIP, постоянное хранение и реализация S3 уточняются отдельно.
+- Требуется определить режим репликации PostgreSQL, допустимую потерю данных и время восстановления. Репликация не заменяет резервное копирование; переключение primary может прервать текущие транзакции.
+- Требуется уточнить контракт проверки вакансии и резюме между сервисами, а также правило конкуренции закрытия вакансии и создания отклика. События обеспечивают последующую согласованность, но сами по себе не запрещают поздний отклик.
+- Политика повторов и обработки неисправимых событий, алгоритм подписи JWT и политика проверки claims уточняются при реализации.

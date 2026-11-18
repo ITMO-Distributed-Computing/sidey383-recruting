@@ -1,0 +1,62 @@
+@startuml Target Authentication
+title Проверка JWT плагином Traefik и передача идентичности
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 260
+
+actor "Клиент" as Client
+box "Traefik Pod (один процесс)"
+  participant "Traefik" as Traefik
+  participant "agilezebra/jwt-middleware" as Plugin
+end box
+participant "user-service\nвход и выпуск JWT" as Users
+participant "Бизнес-сервис" as Business
+
+group Вход и выпуск токена
+  Client -> Traefik : POST /auth/login (credentials)
+  Traefik -> Users : публичный маршрут без JWT-проверки
+  Users -> Users : проверить пароль, выпустить JWT
+  Users --> Traefik : JWT
+  Traefik --> Client : JWT
+end
+
+note over Traefik, Users
+  HMAC: плагин использует общий ключ проверки.
+  Для асимметричной подписи приватный ключ хранится только у issuer.
+  Целевая проверка: допустимый alg, подпись, обязательные claims,
+  временные ограничения, роль при необходимости.
+end note
+
+opt При выборе JWKS: получение / обновление публичных ключей
+    Plugin -> Users : GET JWKS (публичные ключи)
+    Users --> Plugin : JWKS
+end
+
+Client -> Traefik : защищённый запрос + Bearer JWT
+Traefik -> Plugin : локальный вызов middleware
+Plugin -> Plugin : проверить подпись, срок действия и claims
+
+alt JWT отсутствует / недействителен / нет подходящего ключа
+  Plugin --> Traefik : отказ (401)
+  Traefik --> Client : 401, запрос не передаётся в бизнес-сервис
+else Требования claims не выполнены
+  Plugin --> Traefik : отказ (401/403 согласно политике)
+  Traefik --> Client : отказ, запрос не передаётся в бизнес-сервис
+else Проверка успешна
+  Plugin -> Plugin : перезаписать X-User-Id из sub\nперезаписать X-User-Role из role
+  Plugin --> Traefik : запрос с проверенной идентичностью
+  Traefik -> Business : запрос + доверенная идентичность
+  Business -> Business : проверить роль и права на конкретный объект
+  Business --> Traefik : результат или 403
+  Traefik --> Client : HTTP response
+end
+
+note over Traefik, Business
+  Прямой доступ в обход Traefik ограничен сетью.
+  Публичные /auth/**, POST /employers, POST /job-seekers
+  имеют отдельные маршруты без JWT middleware;
+  клиентские X-User-* на них очищаются.
+  sub и role обязательны для защищённых запросов;
+  removeMissingHeaders=true исключает передачу подставленных заголовков.
+  Отдельного auth-check и HTTP-вызова на каждый запрос нет.
+end note
+@enduml

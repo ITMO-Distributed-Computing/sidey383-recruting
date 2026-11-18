@@ -1,0 +1,172 @@
+@startuml Target Service Classes
+title Целевая модель классов: владение данными и границы сервисов
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+left to right direction
+hide empty members
+
+package "Traefik Proxy / middleware plugin" {
+  class JwtValidationMiddleware <<agilezebra/jwt-middleware>> {
+    verify(token): Claims
+    mapClaimsToHeaders(claims, request): void
+  }
+  note right of JwtValidationMiddleware
+    Внутри процесса Traefik, без отдельного Pod/сервиса.
+    sub -> X-User-Id; role -> X-User-Role.
+    Ключ проверки: общий HMAC либо публичный ключ/JWKS.
+  end note
+}
+
+package "user-service / users DB" {
+  class User {
+    id: Long
+    email: String
+    passwordHash: String
+  }
+  class Employer {
+    companyName: String
+  }
+  class JobSeeker {
+    firstName: String
+    lastName: String
+  }
+  class AuthService {
+    login(credentials): JWT
+  }
+  class JwtIssuer {
+    issue(userId, role): JWT
+    publicKeys(): JWKS
+  }
+  User <|-- Employer
+  User <|-- JobSeeker
+  AuthService ..> User
+  AuthService ..> JwtIssuer
+}
+
+package "posting-service / postings DB" {
+  class Vacancy {
+    id: Long
+    employerId: Long
+    status: VacancyStatus
+  }
+  enum VacancyStatus {
+    OPEN
+    CLOSED
+  }
+  class Resume {
+    id: Long
+    jobSeekerId: Long
+    fileId: String
+    originalFileName: String
+  }
+  class VacancyService {
+    create(dto, actorId): Vacancy
+    close(id, actorId): void
+  }
+  class ResumeService {
+    upload(file, actorId): Resume
+  }
+  interface FileStorage {
+    upload(file): String
+    getDownloadUrl(fileId): String
+  }
+  class S3FileStorageService
+  class OutboxEvent {
+    eventId: UUID
+    aggregateId: Long
+    eventType: String
+    payload: JSON
+    publishedAt: Instant
+  }
+  class OutboxPublisher {
+    publishPending(): void
+  }
+  VacancyService ..> Vacancy
+  Vacancy ..> VacancyStatus
+  ResumeService ..> Resume
+  ResumeService ..> FileStorage
+  FileStorage <|.. S3FileStorageService
+  VacancyService ..> OutboxEvent : одна локальная\nтранзакция
+  OutboxPublisher ..> OutboxEvent
+}
+
+package "application-service / applications DB" {
+  class Application {
+    id: Long
+    vacancyId: Long
+    resumeId: Long
+    jobSeekerId: Long
+    status: ApplicationStatus
+  }
+  enum ApplicationStatus {
+    PENDING
+    RESPONDED
+    CANCELLED
+  }
+  class Offer {
+    id: Long
+    type: OfferType
+    isRead: Boolean
+  }
+  class OfferResponse {
+    id: Long
+    type: ResponseType
+  }
+  enum OfferType {
+    INVITE
+    REJECT
+  }
+  enum ResponseType {
+    ACCEPT
+    DECLINE
+  }
+  class ApplicationService {
+    apply(vacancyId, resumeId, actorId): Application
+  }
+  class OfferService {
+    sendOffer(applicationId, dto, actorId): Offer
+    respond(offerId, dto, actorId): OfferResponse
+  }
+  class VacancyEventConsumer {
+    onVacancyClosed(event): void
+  }
+  class ProcessedEvent {
+    eventId: UUID
+    processedAt: Instant
+  }
+  Application "1" -- "0..1" Offer
+  Offer "1" -- "0..1" OfferResponse
+  Application ..> ApplicationStatus
+  Offer ..> OfferType
+  OfferResponse ..> ResponseType
+  ApplicationService ..> Application
+  OfferService ..> Application
+  OfferService ..> Offer
+  OfferService ..> OfferResponse
+  VacancyEventConsumer ..> Application
+  VacancyEventConsumer ..> ProcessedEvent : дедупликация\nв той же транзакции
+}
+
+class VacancyClosedEvent {
+  eventId: UUID
+  vacancyId: Long
+  schemaVersion: Integer
+}
+OutboxPublisher ..> VacancyClosedEvent : публикация в Kafka
+VacancyEventConsumer ..> VacancyClosedEvent : получение из Kafka
+Vacancy ..> Employer : employerId\nлогическая ссылка
+Resume ..> JobSeeker : jobSeekerId\nлогическая ссылка
+Application ..> Vacancy : vacancyId\nлогическая ссылка
+Application ..> Resume : resumeId\nлогическая ссылка
+Application ..> JobSeeker : jobSeekerId\nлогическая ссылка
+
+note bottom of Application
+  UNIQUE(jobSeekerId, vacancyId).
+  Единственное предложение на отклик и ответ на предложение.
+  Связанные изменения выполняются локальной транзакцией.
+end note
+legend bottom
+  Между пакетами нет общих таблиц, FK или JPA-ассоциаций.
+  actorId получается из проверенной идентичности пользователя.
+endlegend
+@enduml

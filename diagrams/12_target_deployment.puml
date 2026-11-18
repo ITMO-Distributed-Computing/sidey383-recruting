@@ -1,0 +1,84 @@
+@startuml Target Kubernetes Deployment
+title Целевое развёртывание: Kubernetes, реплики и постоянное хранение
+skinparam linetype ortho
+skinparam componentStyle uml2
+top to bottom direction
+
+actor "Клиенты" as Clients
+node "Внешняя точка входа\nоблачный LB или локальный VIP\nвыбор зависит от площадки" as Entry
+
+node "Kubernetes-кластер" as Cluster {
+  node "Control plane × 3\nAPI server / scheduler / etcd quorum" as Control
+  node "Worker pool: минимум 3 независимых узла" as Workers {
+    node "Traefik Deployment\n2+ Pod на разных узлах\nJWT plugin в каждом процессе\nagilezebra/jwt-middleware" as Traefik
+    artifact "IngressRoute + Middleware\nKubernetes Services / EndpointSlices" as Routes
+
+    node "user-service Deployment\n2+ Pod + ClusterIP Service" as Users
+    node "posting-service Deployment\n2+ Pod + ClusterIP Service" as Postings
+    node "application-service Deployment\n2+ Pod + ClusterIP Service" as Applications
+
+    node "CloudNativePG operator" as CNPG
+    node "PostgreSQL Cluster: instances = 3" as PG {
+      node "Primary\nPod + отдельный PVC" as Primary
+      node "Standby 1\nPod + отдельный PVC" as Standby1
+      node "Standby 2\nPod + отдельный PVC" as Standby2
+      artifact "recruiting-rw Service\nадрес текущего primary" as RW
+    }
+
+    node "Kafka StatefulSet: 3 Pod\nкаждый broker + KRaft controller\nотдельный PVC на Pod" as Kafka
+    artifact "ConfigMaps / Secrets\nадреса, роли БД, ключи JWT" as Config
+  }
+}
+
+cloud "S3-совместимое хранилище\nвнешняя зависимость\nреализация и SLA открыты" as S3
+
+Clients --> Entry : HTTPS
+Entry --> Traefik : доступ к здоровым репликам
+Traefik ..> Routes : наблюдает Kubernetes API
+Control ..> Workers : размещение и поддержание\nреплик
+Traefik --> Users : HTTP
+Traefik --> Postings : HTTP
+Traefik --> Applications : HTTP
+Users --> RW : JDBC / users
+Postings --> RW : JDBC / postings
+Applications --> RW : JDBC / applications
+RW --> Primary : новые соединения
+Primary --> Standby1 : WAL streaming\nreplication
+Primary --> Standby2 : WAL streaming\nreplication
+CNPG ..> PG : репликация, failover,\nобновление rw
+Postings --> Kafka : producer / bootstrap\n+ broker endpoints
+Applications --> Kafka : consumer / bootstrap\n+ broker endpoints
+Postings --> S3 : HTTPS / S3 API
+Config ..> Users
+Config ..> Postings
+Config ..> Applications
+Config ..> Traefik : ключи проверки JWT\nнастройки плагина
+
+note bottom of PG
+  Все три логические БД реплицируются одним кластером.
+  Сервисы читают и пишут через rw, разделения чтения нет.
+  PostgreSQL Pod разнесены по независимым узлам.
+  Режим sync/async и допустимая потеря данных — открытое решение.
+  После failover старые соединения и транзакции могут оборваться.
+end note
+note bottom of Kafka
+  Реплики каждого topic: 3; min.insync.replicas: 2.
+  Producer: acks=all, enable.idempotence=true.
+  Репликация внутренних topics и постоянные тома обязательны.
+  Kafka Pod разнесены по независимым узлам.
+  Совмещение ролей — компромисс учебного стенда;
+  для production brokers/controllers разделяются.
+end note
+note bottom of Workers
+  Readiness/startup/liveness probes; requests/limits.
+  Topology spread / anti-affinity, запас ресурсов для отказа узла.
+  NetworkPolicy: вход к API только через доверенный Traefik;
+  доступ к БД и Kafka только нужным сервисам.
+  PVC требуют выбранного StorageClass и отдельного плана резервного копирования.
+end note
+legend bottom
+  Worker pool показывает логические группы нагрузок, а не один сервер.
+  Все VM на одном физическом хосте не защищают от отказа этого хоста.
+  Два Traefik не обеспечивают HA без доступной внешней точки входа.
+endlegend
+@enduml

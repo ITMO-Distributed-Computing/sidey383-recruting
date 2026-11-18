@@ -1,0 +1,48 @@
+@startuml Target Components
+title Целевая распределённая архитектура: компоненты
+top to bottom direction
+skinparam componentStyle uml2
+skinparam linetype ortho
+
+actor "Клиент\nработодатель / соискатель" as Client
+component "Внешняя точка входа\nреализация зависит от площадки" as Entry
+
+package "Kubernetes" {
+  component "Traefik Proxy\nTLS, маршрутизация, балансировка\nJWT: agilezebra/jwt-middleware" as Edge
+  component "user-service\nпользователи, вход, выпуск JWT" as Users
+  component "posting-service\nвакансии, метаданные резюме" as Postings
+  component "application-service\nотклики, предложения, ответы" as Applications
+  queue "Apache Kafka\nvacancy-events\nkey = vacancyId" as Kafka
+
+  package "Один PostgreSQL-кластер / CloudNativePG" {
+    database "users\nроль user_service" as UsersDB
+    database "postings\nроль posting_service" as PostingsDB
+    database "applications\nроль application_service" as ApplicationsDB
+  }
+}
+
+cloud "S3-совместимое хранилище\nфайлы резюме" as Storage
+Client --> Entry : HTTPS / REST
+Entry --> Edge : вход к доступным\nрепликам
+Edge --> Users : /auth/**\n/employers/**\n/job-seekers/**
+Edge --> Postings : /vacancies/**\n/resumes/**
+Edge --> Applications : /applications/**\n/offers/**
+Users --> UsersDB : SQL через primary / rw
+Postings --> PostingsDB : SQL через primary / rw
+Applications --> ApplicationsDB : SQL через primary / rw
+Postings --> Storage : S3 API / HTTPS
+Postings --> Kafka : VacancyClosedEvent\nчерез outbox
+Kafka --> Applications : consumer group:\napplication-service
+
+note bottom of Edge
+  Traefik обнаруживает endpoints через Kubernetes API.
+  Service / DNS обеспечивают внутренние адреса сервисов.
+  JWT проверяется плагином в каждом процессе Traefik.
+  sub -> X-User-Id; role -> X-User-Role.
+end note
+note bottom of Applications
+  Каждый сервис владеет только своей БД.
+  Межсервисные ссылки — ID, без общих JPA-связей.
+  Права на конкретные объекты проверяет бизнес-сервис.
+end note
+@enduml
