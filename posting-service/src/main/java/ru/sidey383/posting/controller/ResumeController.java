@@ -26,12 +26,15 @@ public class ResumeController {
     @GetMapping("/{id}")
     @Operation(summary = "Get resume by id")
     public EntityModel<ResumeDto> getById(@PathVariable Long id) {
-        return toModel(resumeService.getById(id));
+        var resume = resumeService.getById(id);
+        ru.sidey383.platform.Actor.current().requireOwner(resume.getJobSeekerId());
+        return toModel(resume);
     }
 
     @GetMapping("/by-job-seeker/{jobSeekerId}")
     @Operation(summary = "List resumes for job seeker")
     public CollectionModel<EntityModel<ResumeDto>> getByJobSeeker(@PathVariable Long jobSeekerId) {
+        ru.sidey383.platform.Actor.current().requireOwner(jobSeekerId);
         List<EntityModel<ResumeDto>> models = resumeService.getByJobSeeker(jobSeekerId).stream()
                 .map(this::toModel).toList();
         return CollectionModel.of(models,
@@ -49,8 +52,8 @@ public class ResumeController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Upload resume")
     public EntityModel<ResumeDto> upload(@RequestParam("file") MultipartFile file,
-                                         @RequestParam("jobSeekerId") Long jobSeekerId) {
-        return toModel(resumeService.upload(file, jobSeekerId));
+                                         @RequestParam(value="jobSeekerId", required=false) Long jobSeekerId) {
+        return toModel(resumeService.upload(file, ru.sidey383.platform.Actor.current().id()));
     }
 
     private EntityModel<ResumeDto> toModel(ResumeDto dto) {

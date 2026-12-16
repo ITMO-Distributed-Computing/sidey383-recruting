@@ -1,0 +1,22 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: posting-failure-high
+  namespace: recruiting-lab
+  labels:
+    experiment.recruiting/suite: availability
+spec:
+  schedule: '* * * * *'
+  historyLimit: 5
+  concurrencyPolicy: Forbid
+  type: PodChaos
+  podChaos:
+    action: pod-failure
+    mode: one
+    duration: 10s
+    selector:
+      namespaces:
+      - recruiting-lab
+      labelSelectors:
+        app.kubernetes.io/name: posting-service
+        experiments.recruiting/enabled: 'true'

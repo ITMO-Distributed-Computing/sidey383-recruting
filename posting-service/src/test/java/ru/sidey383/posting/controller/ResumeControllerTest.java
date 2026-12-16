@@ -37,7 +37,7 @@ class ResumeControllerTest {
     @Test
     void getById_returnsOk() throws Exception {
         when(resumeService.getById(1L)).thenReturn(sampleDto());
-        mockMvc.perform(get("/resumes/1"))
+        mockMvc.perform(get("/resumes/1").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("cv.pdf"));
     }
@@ -45,21 +45,21 @@ class ResumeControllerTest {
     @Test
     void getById_notFound_returns404() throws Exception {
         when(resumeService.getById(99L)).thenThrow(new ResourceNotFoundException("not found"));
-        mockMvc.perform(get("/resumes/99"))
+        mockMvc.perform(get("/resumes/99").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void getByJobSeeker_returnsOk() throws Exception {
         when(resumeService.getByJobSeeker(3L)).thenReturn(List.of(sampleDto()));
-        mockMvc.perform(get("/resumes/by-job-seeker/3"))
+        mockMvc.perform(get("/resumes/by-job-seeker/3").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.resumeDtoList[0].title").value("cv.pdf"));
     }
 
     @Test
     void delete_returnsNoContent() throws Exception {
-        mockMvc.perform(delete("/resumes/1"))
+        mockMvc.perform(delete("/resumes/1").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNoContent());
     }
 
@@ -68,7 +68,7 @@ class ResumeControllerTest {
         when(resumeService.upload(any(), eq(3L))).thenReturn(sampleDto());
         MockMultipartFile file = new MockMultipartFile("file", "cv.pdf",
                 MediaType.APPLICATION_PDF_VALUE, "pdf content".getBytes());
-        mockMvc.perform(multipart("/resumes").file(file).param("jobSeekerId", "3"))
+        mockMvc.perform(multipart("/resumes").file(file).header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isCreated());
     }
 }

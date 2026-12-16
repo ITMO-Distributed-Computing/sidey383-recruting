@@ -9,11 +9,14 @@ import ru.sidey383.application.enums.ApplicationStatus;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "applications")
+@Table(name = "applications", uniqueConstraints=@UniqueConstraint(columnNames={"job_seeker_id", "vacancy_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
 public class Application {
+
+    @Version
+    private long version;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

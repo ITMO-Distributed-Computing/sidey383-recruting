@@ -1,0 +1,15 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: postgres-pod-kill
+  namespace: recruiting-lab
+  labels:
+    experiment.recruiting/suite: availability
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+    - recruiting-lab
+    labelSelectors:
+      cnpg.io/cluster: recruiting

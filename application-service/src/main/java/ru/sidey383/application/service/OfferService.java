@@ -14,21 +14,35 @@ import ru.sidey383.application.repository.ApplicationRepository;
 import ru.sidey383.application.repository.OfferRepository;
 import ru.sidey383.application.repository.OfferResponseRepository;
 
+import ru.sidey383.platform.Actor;
+import ru.sidey383.application.infrastructure.PostingClient;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Transactional(readOnly=true)
 @Service
 @RequiredArgsConstructor
 public class OfferService {
 
     private final OfferRepository offerRepository;
+    private final PostingClient postings;
     private final OfferResponseRepository offerResponseRepository;
     private final ApplicationRepository applicationRepository;
 
+    @Transactional
     public OfferDto sendOffer(Long applicationId, OfferDto dto) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Application with id=" + applicationId + " not found"));
 
+        Actor.current().requireRole("EMPLOYER");
+        var vacancy = postings.vacancy(application.getVacancyId());
+        Actor.current().requireOwner(vacancy.employerId());
+        if (!"OPEN".equals(vacancy.status())) throw new ConflictException("Vacancy is closed");
+        if (application.getStatus() != ApplicationStatus.PENDING) throw new ConflictException("Application is not pending");
+        if (dto.getType() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer type is required");
         offerRepository.findByApplicationId(applicationId).ifPresent(existing -> {
             throw new ConflictException("Application already has an offer");
         });
@@ -49,19 +63,28 @@ public class OfferService {
     }
 
     public List<OfferDto> getOffersForJobSeeker(Long jobSeekerId) {
+        Actor.current().requireRole("JOB_SEEKER");
+        Actor.current().requireOwner(jobSeekerId);
         return offerRepository.findInvitesByJobSeekerId(jobSeekerId).stream().map(this::toDto).toList();
     }
 
     public OfferDto getById(Long id) {
         Offer o = offerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Offer with id=" + id + " not found"));
+        if ("JOB_SEEKER".equals(Actor.current().role())) Actor.current().requireOwner(o.getApplication().getJobSeekerId());
+        else Actor.current().requireOwner(postings.vacancy(o.getApplication().getVacancyId()).employerId());
         return toDto(o);
     }
 
+    @Transactional
     public OfferResponseDto respond(Long offerId, OfferResponseDto dto) {
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Offer with id=" + offerId + " not found"));
 
+        Actor.current().requireRole("JOB_SEEKER");
+        Actor.current().requireOwner(offer.getApplication().getJobSeekerId());
+        if (offer.getOfferResponse() != null) throw new ConflictException("Offer already has a response");
+        if (dto.getType() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Response type is required");
         offer.setIsRead(true);
         offerRepository.save(offer);
 

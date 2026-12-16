@@ -1,35 +1,76 @@
 server:
-  port: 8082
+  port: ${PORT:8082}
+  shutdown: graceful
   forward-headers-strategy: framework
-
 spring:
   application:
     name: posting-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/recruiting
-    username: postgres
-    password: postgres
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postings}
+    username: ${DB_USER:posting_service}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 3
+        socketTimeout: 10
+        tcpKeepAlive: true
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      ack-mode: record
     producer:
+      acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
         spring.json.add.type.headers: false
+    consumer:
+      group-id: application-service
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: ru.sidey383.application.event
+        spring.json.value.default.type: ru.sidey383.application.event.VacancyClosedEvent
+        spring.json.use.type.headers: false
 
-eureka:
-  client:
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
-
+platform:
+  internal-token: ${INTERNAL_TOKEN}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
 aws:
   s3:
-    bucket-name: recruiting-resumes
-    region: us-east-1
-    endpoint-url: "http://localhost:9000"
-    access-key: "minioadmin"
-    secret-key: "minioadmin"
+    bucket-name: ${S3_BUCKET:recruiting-resumes}
+    region: ${S3_REGION:us-east-1}
+    endpoint-url: ${S3_ENDPOINT:http://localhost:9000}
+    public-url: ${S3_PUBLIC_URL:http://localhost:9000}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}

@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: posting-service
+platform:
+  internal-token: test-internal-token

@@ -17,12 +17,11 @@ import java.util.UUID;
 public class S3FileStorageService {
 
     private final S3Client s3Client;
+    private final software.amazon.awssdk.services.s3.presigner.S3Presigner presigner;
 
     @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
-    @Value("${aws.s3.endpoint-url:}")
-    private String endpointUrl;
 
     public String upload(MultipartFile file) {
         String key = UUID.randomUUID().toString();
@@ -40,10 +39,9 @@ public class S3FileStorageService {
     }
 
     public String getDownloadUrl(String fileId) {
-        if (endpointUrl != null && !endpointUrl.isBlank()) {
-            return endpointUrl + "/" + bucketName + "/" + fileId;
-        }
-        return "https://" + bucketName + ".s3.amazonaws.com/" + fileId;
+        return presigner.presignGetObject(builder -> builder
+                .signatureDuration(java.time.Duration.ofMinutes(5))
+                .getObjectRequest(request -> request.bucket(bucketName).key(fileId))).url().toString();
     }
 
     public void delete(String fileId) {

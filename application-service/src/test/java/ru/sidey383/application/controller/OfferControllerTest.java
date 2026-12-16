@@ -38,7 +38,7 @@ class OfferControllerTest {
     @Test
     void getById_returnsOk() throws Exception {
         when(offerService.getById(1L)).thenReturn(sampleOffer());
-        mockMvc.perform(get("/offers/1"))
+        mockMvc.perform(get("/offers/1").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("INVITE"));
     }
@@ -46,14 +46,14 @@ class OfferControllerTest {
     @Test
     void getById_notFound_returns404() throws Exception {
         when(offerService.getById(99L)).thenThrow(new ResourceNotFoundException("not found"));
-        mockMvc.perform(get("/offers/99"))
+        mockMvc.perform(get("/offers/99").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void getForJobSeeker_returnsOk() throws Exception {
         when(offerService.getOffersForJobSeeker(3L)).thenReturn(List.of(sampleOffer()));
-        mockMvc.perform(get("/offers/by-job-seeker/3"))
+        mockMvc.perform(get("/offers/by-job-seeker/3").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.offerDtoList[0].type").value("INVITE"));
     }
@@ -64,7 +64,7 @@ class OfferControllerTest {
         OfferResponseDto result = OfferResponseDto.builder().id(1L).type(ResponseType.ACCEPT)
                 .offerId(1L).createdAt(LocalDateTime.now()).build();
         when(offerService.respond(eq(1L), any())).thenReturn(result);
-        mockMvc.perform(post("/offers/1/respond")
+        mockMvc.perform(post("/offers/1/respond").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(input)))
                 .andExpect(status().isCreated());

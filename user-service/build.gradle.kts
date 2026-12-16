@@ -4,10 +4,6 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-dependencyManagement {
-    imports { mavenBom("org.springframework.cloud:spring-cloud-dependencies:2023.0.3") }
-}
-
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 
 configurations {
@@ -15,10 +11,14 @@ configurations {
 }
 
 dependencies {
+    implementation(project(":platform-common"))
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("io.micrometer:micrometer-registry-prometheus")
+    implementation("org.flywaydb:flyway-core")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-hateoas")
-    implementation("org.springframework.cloud:spring-cloud-starter-netflix-eureka-client")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0")
     implementation("org.springframework.security:spring-security-crypto")
     implementation("io.jsonwebtoken:jjwt-api:0.12.6")
@@ -35,3 +35,5 @@ dependencies {
 }
 
 tasks.withType<Test> { useJUnitPlatform() }
+
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") { archiveFileName.set("app.jar") }

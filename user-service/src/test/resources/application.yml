@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: user-service
+platform:
+  internal-token: test-internal-token

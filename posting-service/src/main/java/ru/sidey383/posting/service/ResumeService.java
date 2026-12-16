@@ -28,14 +28,21 @@ public class ResumeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Resume with id=" + id + " not found")));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void delete(Long id) {
         Resume resume = resumeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume with id=" + id + " not found"));
+        ru.sidey383.platform.Actor.current().requireRole("JOB_SEEKER");
+        ru.sidey383.platform.Actor.current().requireOwner(resume.getJobSeekerId());
         s3FileStorageService.delete(resume.getFileId());
         resumeRepository.deleteById(id);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public ResumeDto upload(MultipartFile file, Long jobSeekerId) {
+        ru.sidey383.platform.Actor.current().requireRole("JOB_SEEKER");
+        ru.sidey383.platform.Actor.current().requireOwner(jobSeekerId);
+        if (file.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Empty resume");
         String fileId = s3FileStorageService.upload(file);
 
         Resume resume = new Resume();

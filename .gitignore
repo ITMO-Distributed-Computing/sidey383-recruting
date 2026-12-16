@@ -1,3 +1,13 @@
 .idea
 .gradle
 build
+*.class
+/application-service/bin/
+/platform-common/bin/
+/posting-service/bin/
+/user-service/bin/
+
+**/__pycache__/
+.env
+experiments/results/
+.local/

@@ -1,0 +1,16 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: traefik-pod-kill
+  namespace: recruiting-lab
+  labels:
+    experiment.recruiting/suite: availability
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+    - recruiting-lab
+    labelSelectors:
+      app.kubernetes.io/name: traefik
+      experiments.recruiting/enabled: 'true'

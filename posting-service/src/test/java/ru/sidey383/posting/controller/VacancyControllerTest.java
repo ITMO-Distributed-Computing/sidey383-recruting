@@ -36,8 +36,8 @@ class VacancyControllerTest {
 
     @Test
     void getAll_returnsOk() throws Exception {
-        when(vacancyService.getAll()).thenReturn(List.of(sampleDto()));
-        mockMvc.perform(get("/vacancies"))
+        when(vacancyService.getAll(0, 50)).thenReturn(List.of(sampleDto()));
+        mockMvc.perform(get("/vacancies").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.vacancyDtoList[0].title").value("Java Dev"));
     }
@@ -45,7 +45,7 @@ class VacancyControllerTest {
     @Test
     void getById_returnsOk() throws Exception {
         when(vacancyService.getById(1L)).thenReturn(sampleDto());
-        mockMvc.perform(get("/vacancies/1"))
+        mockMvc.perform(get("/vacancies/1").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Java Dev"));
     }
@@ -53,14 +53,14 @@ class VacancyControllerTest {
     @Test
     void getById_notFound_returns404() throws Exception {
         when(vacancyService.getById(99L)).thenThrow(new ResourceNotFoundException("not found"));
-        mockMvc.perform(get("/vacancies/99"))
+        mockMvc.perform(get("/vacancies/99").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void create_returnsCreated() throws Exception {
         when(vacancyService.create(any())).thenReturn(sampleDto());
-        mockMvc.perform(post("/vacancies")
+        mockMvc.perform(post("/vacancies").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 VacancyDto.builder().title("Java Dev").employerId(10L).build())))
@@ -72,7 +72,7 @@ class VacancyControllerTest {
         VacancyDto closed = sampleDto();
         closed.setStatus(VacancyStatus.CLOSED);
         when(vacancyService.patch(eq(1L), any())).thenReturn(closed);
-        mockMvc.perform(patch("/vacancies/1")
+        mockMvc.perform(patch("/vacancies/1").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"CLOSED\"}"))
                 .andExpect(status().isOk())
@@ -81,7 +81,7 @@ class VacancyControllerTest {
 
     @Test
     void delete_returnsNoContent() throws Exception {
-        mockMvc.perform(delete("/vacancies/1"))
+        mockMvc.perform(delete("/vacancies/1").header("X-User-Id", "3").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNoContent());
     }
 }

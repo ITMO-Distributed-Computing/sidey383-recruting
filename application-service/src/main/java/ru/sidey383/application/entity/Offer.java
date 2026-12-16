@@ -33,7 +33,7 @@ public class Offer {
     private LocalDateTime createdAt;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "application_id", nullable = false)
+    @JoinColumn(name = "application_id", nullable = false, unique = true)
     private Application application;
 
     @OneToOne(mappedBy = "offer", cascade = CascadeType.ALL)

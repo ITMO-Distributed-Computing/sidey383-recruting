@@ -43,4 +43,15 @@ public class S3Config {
 
         return builder.build();
     }
+    @Bean
+    public software.amazon.awssdk.services.s3.presigner.S3Presigner s3Presigner(
+            @Value("${aws.s3.public-url:}") String publicUrl) {
+        var builder = software.amazon.awssdk.services.s3.presigner.S3Presigner.builder()
+                .region(Region.of(region));
+        if (!publicUrl.isBlank()) builder.endpointOverride(URI.create(publicUrl))
+                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build());
+        if (!accessKey.isBlank() && !secretKey.isBlank()) builder.credentialsProvider(
+                StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)));
+        return builder.build();
+    }
 }

@@ -1,32 +1,30 @@
 package ru.sidey383.application.consumer;
-
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
-import ru.sidey383.application.entity.Application;
+import org.springframework.transaction.annotation.*;
+import ru.sidey383.application.entity.*;
 import ru.sidey383.application.enums.ApplicationStatus;
 import ru.sidey383.application.event.VacancyClosedEvent;
-import ru.sidey383.application.repository.ApplicationRepository;
+import ru.sidey383.application.repository.*;
 
-import java.util.List;
-
-@Slf4j
-@Component
-@RequiredArgsConstructor
+@Component @RequiredArgsConstructor
 public class VacancyEventConsumer {
+    private final ApplicationRepository applications;
+    private final ProcessedEventRepository processed;
+    private final ClosedVacancyRepository closed;
 
-    private final ApplicationRepository applicationRepository;
-
-    @KafkaListener(topics = "vacancy-events", groupId = "application-service")
+    @KafkaListener(topics="vacancy-events", groupId="application-service")
+    @Transactional(isolation=Isolation.SERIALIZABLE)
     public void onVacancyClosed(VacancyClosedEvent event) {
-        log.info("Vacancy closed: {}", event.getVacancyId());
-        List<Application> pending = applicationRepository
-                .findByVacancyId(event.getVacancyId()).stream()
-                .filter(a -> a.getStatus() == ApplicationStatus.PENDING)
-                .toList();
+        if (event.eventId() == null || event.vacancyId() == null || event.schemaVersion() != 1)
+            throw new IllegalArgumentException("Unsupported vacancy event");
+        if (processed.existsById(event.eventId())) return;
+        closed.save(new ClosedVacancy(event.vacancyId()));
+        var pending = applications.findByVacancyId(event.vacancyId()).stream()
+                .filter(a -> a.getStatus() == ApplicationStatus.PENDING).toList();
         pending.forEach(a -> a.setStatus(ApplicationStatus.CANCELLED));
-        applicationRepository.saveAll(pending);
-        log.info("Cancelled {} applications for vacancy {}", pending.size(), event.getVacancyId());
+        applications.saveAll(pending);
+        processed.save(new ProcessedEvent(event.eventId()));
     }
 }

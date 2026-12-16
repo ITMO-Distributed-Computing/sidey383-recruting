@@ -1,0 +1,24 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: application-posting-partition
+  namespace: recruiting-lab
+  labels:
+    experiment.recruiting/suite: availability
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces:
+    - recruiting-lab
+    labelSelectors:
+      app.kubernetes.io/name: application-service
+  direction: to
+  target:
+    mode: all
+    selector:
+      namespaces:
+      - recruiting-lab
+      labelSelectors:
+        app.kubernetes.io/name: posting-service
+  duration: 30s

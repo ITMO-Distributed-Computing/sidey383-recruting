@@ -1,0 +1,9 @@
+.git
+.gradle
+.idea
+diagrams
+experiments
+src
+**/src
+**/build/classes
+**/build/tmp

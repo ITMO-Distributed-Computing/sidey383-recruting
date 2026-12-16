@@ -1,0 +1,28 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: application-posting-delay
+  namespace: recruiting-lab
+  labels:
+    experiment.recruiting/suite: availability
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+    - recruiting-lab
+    labelSelectors:
+      app.kubernetes.io/name: application-service
+  direction: to
+  target:
+    mode: all
+    selector:
+      namespaces:
+      - recruiting-lab
+      labelSelectors:
+        app.kubernetes.io/name: posting-service
+  duration: 30s
+  delay:
+    latency: 300ms
+    jitter: 50ms
+    correlation: '0'

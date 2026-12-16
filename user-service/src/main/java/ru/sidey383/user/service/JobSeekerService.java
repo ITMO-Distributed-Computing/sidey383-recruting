@@ -39,6 +39,8 @@ public class JobSeekerService {
     }
 
     public void delete(Long id) {
+        ru.sidey383.platform.Actor.current().requireRole("JOB_SEEKER");
+        ru.sidey383.platform.Actor.current().requireOwner(id);
         if (!jobSeekerRepository.existsById(id)) {
             throw new ResourceNotFoundException("Job seeker with id=" + id + " not found");
         }

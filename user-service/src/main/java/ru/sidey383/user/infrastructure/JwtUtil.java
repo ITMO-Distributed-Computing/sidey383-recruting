@@ -18,13 +18,18 @@ public class JwtUtil {
     @Value("${jwt.expiration:86400000}")
     private long expiration;
 
+    @Value("${jwt.issuer}") private String issuer;
+    @Value("${jwt.audience}") private String audience;
+
     public String generateToken(Long userId, String role) {
         return Jwts.builder()
                 .subject(String.valueOf(userId))
+                .issuer(issuer)
+                .audience().add(audience).and()
                 .claim("role", role)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(key())
+                .signWith(key(), Jwts.SIG.HS256)
                 .compact();
     }
 

@@ -1,24 +1,49 @@
 server:
-  port: 8081
+  port: ${PORT:8081}
+  shutdown: graceful
   forward-headers-strategy: framework
-
 spring:
   application:
     name: user-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/recruiting
-    username: postgres
-    password: postgres
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/users}
+    username: ${DB_USER:user_service}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 3
+        socketTimeout: 10
+        tcpKeepAlive: true
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
 
-eureka:
-  client:
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
-
+platform:
+  internal-token: ${INTERNAL_TOKEN}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
 jwt:
-  secret: dGhpcyBpcyBhIHZlcnkgc2VjcmV0IGtleSBmb3IgSFMyNTYgYWxnb3JpdGht
-  expiration: 86400000
+  secret: ${JWT_SECRET}
+  issuer: recruiting
+  audience: recruiting-api
+  expiration: ${JWT_EXPIRATION_MS:86400000}

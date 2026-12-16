@@ -29,7 +29,7 @@ public class ApplicationController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Apply for vacancy")
     public EntityModel<ApplicationDto> apply(@RequestBody ApplicationDto dto) {
-        return toModel(applicationService.apply(dto.getVacancyId(), dto.getResumeId(), dto.getJobSeekerId()));
+        return toModel(applicationService.apply(dto.getVacancyId(), dto.getResumeId(), ru.sidey383.platform.Actor.current().id()));
     }
 
     @GetMapping("/by-vacancy/{vacancyId}")
@@ -52,6 +52,11 @@ public class ApplicationController {
     @Operation(summary = "Send offer for application")
     public EntityModel<OfferDto> sendOffer(@PathVariable Long id, @RequestBody OfferDto dto) {
         return toOfferModel(offerService.sendOffer(id, dto));
+    }
+
+    @GetMapping("/{id}/resume")
+    public ru.sidey383.application.infrastructure.PostingClient.ResumeInfo resume(@PathVariable Long id) {
+        return applicationService.getResume(id);
     }
 
     @DeleteMapping("/{id}")

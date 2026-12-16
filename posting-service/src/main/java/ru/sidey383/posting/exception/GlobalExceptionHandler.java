@@ -16,6 +16,24 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public org.springframework.http.ResponseEntity<?> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return org.springframework.http.ResponseEntity.status(ex.getStatusCode()).body(
+                Map.of("status", ex.getStatusCode().value(), "message", String.valueOf(ex.getReason())));
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, Object> handleConstraint(Exception ex) {
+        return error(HttpStatus.CONFLICT, "Resource already exists or is referenced");
+    }
+
+    @ExceptionHandler({org.springframework.dao.CannotSerializeTransactionException.class, org.springframework.dao.OptimisticLockingFailureException.class})
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, Object> handleConcurrentChange(Exception ex) {
+        return error(HttpStatus.CONFLICT, "Concurrent change; retry after checking resource state");
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Map<String, Object> handleGeneral(Exception ex) {

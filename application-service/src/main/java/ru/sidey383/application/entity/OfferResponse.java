@@ -30,6 +30,6 @@ public class OfferResponse {
     private LocalDateTime createdAt;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "offer_id", nullable = false)
+    @JoinColumn(name = "offer_id", nullable = false, unique = true)
     private Offer offer;
 }

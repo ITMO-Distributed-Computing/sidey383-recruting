@@ -39,6 +39,8 @@ public class EmployerService {
     }
 
     public void delete(Long id) {
+        ru.sidey383.platform.Actor.current().requireRole("EMPLOYER");
+        ru.sidey383.platform.Actor.current().requireOwner(id);
         if (!employerRepository.existsById(id)) {
             throw new ResourceNotFoundException("Employer with id=" + id + " not found");
         }

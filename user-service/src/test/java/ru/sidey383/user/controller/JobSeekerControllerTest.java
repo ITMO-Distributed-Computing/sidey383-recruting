@@ -35,7 +35,7 @@ class JobSeekerControllerTest {
     @Test
     void getAll_returnsOk() throws Exception {
         when(jobSeekerService.getAll()).thenReturn(List.of(sampleDto()));
-        mockMvc.perform(get("/job-seekers"))
+        mockMvc.perform(get("/job-seekers").header("X-User-Id", "1").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.jobSeekerDtoList[0].firstName").value("Ivan"));
     }
@@ -43,7 +43,7 @@ class JobSeekerControllerTest {
     @Test
     void getById_returnsOk() throws Exception {
         when(jobSeekerService.getById(1L)).thenReturn(sampleDto());
-        mockMvc.perform(get("/job-seekers/1"))
+        mockMvc.perform(get("/job-seekers/1").header("X-User-Id", "1").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("ivan@mail.ru"));
     }
@@ -51,13 +51,13 @@ class JobSeekerControllerTest {
     @Test
     void getById_notFound_returns404() throws Exception {
         when(jobSeekerService.getById(99L)).thenThrow(new ResourceNotFoundException("not found"));
-        mockMvc.perform(get("/job-seekers/99"))
+        mockMvc.perform(get("/job-seekers/99").header("X-User-Id", "1").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void delete_returnsNoContent() throws Exception {
-        mockMvc.perform(delete("/job-seekers/1"))
+        mockMvc.perform(delete("/job-seekers/1").header("X-User-Id", "1").header("X-User-Role", "JOB_SEEKER"))
                 .andExpect(status().isNoContent());
     }
 
@@ -66,7 +66,7 @@ class JobSeekerControllerTest {
         JobSeekerDto input = JobSeekerDto.builder().email("ivan@mail.ru")
                 .firstName("Ivan").lastName("Ivanov").build();
         when(jobSeekerService.create(any())).thenReturn(sampleDto());
-        mockMvc.perform(post("/job-seekers")
+        mockMvc.perform(post("/job-seekers").header("X-User-Id", "1").header("X-User-Role", "JOB_SEEKER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(input)))
                 .andExpect(status().isCreated());

@@ -24,11 +24,11 @@ public class VacancyController {
 
     @GetMapping
     @Operation(summary = "List all vacancies")
-    public CollectionModel<EntityModel<VacancyDto>> getAll() {
-        List<EntityModel<VacancyDto>> models = vacancyService.getAll().stream()
+    public CollectionModel<EntityModel<VacancyDto>> getAll(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="50") int size) {
+        List<EntityModel<VacancyDto>> models = vacancyService.getAll(page, size).stream()
                 .map(this::toModel).toList();
         return CollectionModel.of(models,
-                linkTo(methodOn(VacancyController.class).getAll()).withSelfRel());
+                linkTo(methodOn(VacancyController.class).getAll(page, size)).withSelfRel());
     }
 
     @GetMapping("/{id}")
@@ -41,6 +41,7 @@ public class VacancyController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create vacancy")
     public EntityModel<VacancyDto> create(@RequestBody VacancyDto dto) {
+        dto.setEmployerId(ru.sidey383.platform.Actor.current().id());
         return toModel(vacancyService.create(dto));
     }
 
@@ -60,6 +61,6 @@ public class VacancyController {
     private EntityModel<VacancyDto> toModel(VacancyDto dto) {
         return EntityModel.of(dto,
                 linkTo(methodOn(VacancyController.class).getById(dto.getId())).withSelfRel(),
-                linkTo(methodOn(VacancyController.class).getAll()).withRel("vacancies"));
+                linkTo(methodOn(VacancyController.class).getAll(0, 50)).withRel("vacancies"));
     }
 }

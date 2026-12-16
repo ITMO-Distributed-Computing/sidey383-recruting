@@ -1,0 +1,16 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: kafka-pod-kill
+  namespace: recruiting-lab
+  labels:
+    experiment.recruiting/suite: availability
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+    - recruiting-lab
+    labelSelectors:
+      strimzi.io/cluster: recruiting-kafka
+      strimzi.io/pool-name: dual-role

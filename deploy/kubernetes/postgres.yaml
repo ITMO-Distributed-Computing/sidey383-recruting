@@ -1,0 +1,69 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: recruiting
+  namespace: recruiting-lab
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-standard-trixie
+  storage:
+    size: 10Gi
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: '2'
+      memory: 1Gi
+  bootstrap:
+    initdb:
+      database: users
+      owner: user_service
+      secret:
+        name: user-db
+  managed:
+    roles:
+    - name: user_service
+      ensure: present
+      login: true
+      passwordSecret:
+        name: user-db
+    - name: posting_service
+      ensure: present
+      login: true
+      passwordSecret:
+        name: posting-db
+    - name: application_service
+      ensure: present
+      login: true
+      passwordSecret:
+        name: application-db
+  postgresql:
+    parameters:
+      max_connections: '150'
+      shared_buffers: 128MB
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postings
+  namespace: recruiting-lab
+spec:
+  name: postings
+  owner: posting_service
+  cluster:
+    name: recruiting
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: applications
+  namespace: recruiting-lab
+spec:
+  name: applications
+  owner: application_service
+  cluster:
+    name: recruiting
